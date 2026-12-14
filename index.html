@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>容量みはりくん</title>
+<meta name="description" content="クラウドの残り容量と期限をメーターで見張るアプリ。赤くなったら「移す／消す／買う」を選ぶだけ。移すときは、期限から逆算したお引っ越しの段取りを出す。データはこの端末の中だけ。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f7fb; --card:#ffffff; --ink:#26323d; --sub:#6b7a88; --line:#dde6ee; --soft:#e9f0f6;
+  --act:#3b82c4; --g:#2fae74; --y:#f0a92b; --r:#e5484d; --mv:#7c6fd6;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#151a20; --card:#1f262e; --ink:#e9eef3; --sub:#9fb0bf; --line:#313b46; --soft:#28313b; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Zen Maru Gothic",system-ui,sans-serif;line-height:1.6}
+main{max-width:860px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:1.4rem;margin:0;font-weight:900}
+h1 small{display:block;font-size:.75rem;color:var(--sub);font-weight:500}
+h2{font-size:1rem;margin:0 0 8px}
+button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 13px}
+button.main{background:var(--act);border-color:var(--act);color:#fff;font-weight:700}
+button.small{padding:3px 9px;font-size:.82rem;border-radius:9px}
+input,select{max-width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 2px 0 var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--sub);font-size:.85rem}
+.hero{display:flex;gap:12px;align-items:center}
+#kun{width:84px;height:84px;flex:none}
+.bubble{position:relative;background:var(--soft);border-radius:16px;padding:10px 14px;font-weight:700}
+.tabs{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
+.tabs button{border-radius:999px}
+.tabs button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* まとめ */
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.sum div{background:var(--soft);border-radius:14px;padding:8px 4px}
+.sum b{display:block;font-size:1.3rem;font-variant-numeric:tabular-nums}
+.sum span{font-size:.78rem;color:var(--sub)}
+/* メーター */
+.svc{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.svc:last-child{border-bottom:none}
+.svc .nm{font-weight:900}
+.svc .nums{font-size:.85rem;font-variant-numeric:tabular-nums;text-align:right}
+.bar{grid-column:1/-1;height:16px;border-radius:999px;background:var(--soft);overflow:hidden;position:relative}
+.bar i{display:block;height:100%;border-radius:999px;transition:width .4s}
+.bar .line80{position:absolute;top:0;bottom:0;width:2px;background:var(--sub);opacity:.5}
+.lv-g i{background:var(--g)} .lv-y i{background:var(--y)} .lv-r i{background:var(--r)}
+.svc .info{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.82rem}
+.badge{display:inline-block;border-radius:999px;padding:1px 10px;font-size:.78rem;font-weight:700;color:#fff}
+.badge.g{background:var(--g)} .badge.y{background:var(--y)} .badge.r{background:var(--r)} .badge.mv{background:var(--mv)}
+.choose{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.choose button{font-weight:700}
+.choose .b-mv{border-color:var(--mv);color:var(--mv)}
+.choose .b-del{border-color:var(--r);color:var(--r)}
+.choose .b-buy{border-color:var(--y);color:#b9770e}
+/* 段取り */
+.plan h2 .badge{vertical-align:2px;margin-left:6px}
+.moves{font-size:.9rem;margin:6px 0 10px;padding-left:1.2em}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
+.sq{position:relative;border:2px solid var(--line);border-radius:14px;padding:8px;font-size:.85rem;line-height:1.4;background:var(--card);display:flex;flex-direction:column;gap:3px;min-height:110px}
+.sq .no{font-size:.7rem;color:var(--sub);font-weight:700}
+.sq .ttl{font-weight:700}
+.sq .dt{margin-top:auto;font-size:.75rem;color:var(--sub);font-variant-numeric:tabular-nums}
+.sq label{font-size:.78rem;display:flex;gap:4px;align-items:center;cursor:pointer}
+.sq.done{background:var(--soft);opacity:.7}
+.sq.now{border-color:var(--act);box-shadow:0 0 0 3px rgba(59,130,196,.2)}
+.sq.late .dt{color:var(--r);font-weight:700}
+.sq.goal{border-color:var(--r);align-items:center;justify-content:center;text-align:center;font-weight:900;color:var(--r)}
+.warn{background:#fdecec;color:#a32a2e;border-radius:12px;padding:6px 10px;font-size:.85rem;margin:6px 0}
+@media (prefers-color-scheme: dark){ .warn{background:#3a2224;color:#ffb3b5} }
+/* 編集 */
+.tbl{width:100%;border-collapse:collapse;font-size:.88rem}
+.tbl th{font-size:.75rem;color:var(--sub);text-align:left;font-weight:700;padding:2px 3px}
+.tbl td{padding:4px 3px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl input[type=text]{width:100%;min-width:6em}
+.tbl input[type=number]{width:4.6em}
+.tbl input[type=date]{width:9.2em}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+footer{text-align:center;color:var(--sub);font-size:.8rem;margin-top:24px}
+@media (max-width:560px){
+  .tbl thead{display:none}
+  .tbl tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .tbl td{border:none;padding:0}
+  .tbl td::before{content:attr(data-l);display:block;font-size:.7rem;color:var(--sub)}
+  .tbl td.wide{grid-column:1/-1}
+  .tbl input[type=number],.tbl input[type=date]{width:100%}
+  .board{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <svg id="kun" viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M24 70 Q8 70 10 56 Q12 44 26 45 Q28 26 48 27 Q64 22 72 38 Q92 38 90 56 Q88 70 74 70 Z" fill="#fff" stroke="#26323d" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="32" y="44" width="14" height="12" rx="5" fill="#26323d"/>
+      <rect x="52" y="44" width="14" height="12" rx="5" fill="#26323d"/>
+      <rect x="45" y="47" width="8" height="4" fill="#26323d"/>
+      <circle cx="39" cy="50" r="3" fill="#8fd3ff"/><circle cx="59" cy="50" r="3" fill="#8fd3ff"/>
+      <path d="M44 62 Q49 66 54 62" fill="none" stroke="#26323d" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="28" cy="60" rx="4" ry="2.5" fill="#ffb4a8"/><ellipse cx="70" cy="60" rx="4" ry="2.5" fill="#ffb4a8"/>
+      <rect x="22" y="78" width="56" height="9" rx="4.5" fill="#dde6ee"/>
+      <rect id="kunBar" x="22" y="78" width="40" height="9" rx="4.5" fill="#2fae74"/>
+    </svg>
+    <div style="flex:1">
+      <h1>容量みはりくん<small>クラウドの残りと期限を見張って、お引っ越しの段取りもするよ</small></h1>
+      <div class="bubble" id="say" style="margin-top:6px">…</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button data-tab="watch" class="sel">👀 みはり</button>
+    <button data-tab="plan">🚚 お引っ越し</button>
+    <button data-tab="edit">✏️ 容量を入れる</button>
+  </div>
+
+  <section id="pane-watch">
+    <div class="card"><div class="sum" id="sum"></div></div>
+    <div class="card">
+      <h2>メーター</h2>
+      <div class="muted">線は 80%（ここまで下げれば安心）。90%を超えると赤になり、「移す・消す・買う」を選べます。</div>
+      <div id="list"></div>
+    </div>
+  </section>
+
+  <section id="pane-plan" style="display:none">
+    <div class="card plan" id="planBox"></div>
+  </section>
+
+  <section id="pane-edit" style="display:none">
+    <div class="card">
+      <h2>サービスごとの容量</h2>
+      <div class="muted">数字はGB（1TB＝1000GBで入れてください）。「期限」は、更新日や「この日までに減らして」と言われた日です。</div>
+      <table class="tbl">
+        <thead><tr><th>名前</th><th>容量</th><th>使用</th><th>期限</th><th>期限のわけ</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="row" style="margin-top:10px">
+        <button class="small" id="add">＋ サービスを足す</button>
+        <span class="muted">1日に移せる量</span><input type="number" id="speed" min="1" step="1" style="width:5em"> <span class="muted">GB</span>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="small" id="sample">見本（架空の数字）にもどす</button>
+        <button class="small" id="clearAll">ぜんぶ消す</button>
+      </div>
+      <p class="muted">データはこの端末のブラウザの中だけに保存されます。どこにも送りません。</p>
+    </div>
+  </section>
+
+  <footer>© 2026 理科室にいるけど</footer>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const KEY='youryou-mihari-v1';
+const SAFE=0.8, RED=0.9, YEL=0.75;
+const DAY=86400000;
+function today(){const d=new Date();d.setHours(0,0,0,0);return d;}
+function addD(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
+function iso(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function parse(s){if(!s)return null;const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);}
+function md(d){return `${d.getMonth()+1}/${d.getDate()}(${'日月火水木金土'[d.getDay()]})`;}
+function gb(n){n=Math.max(0,n);return n>=1000?(n/1000).toFixed(2).replace(/\.?0+$/,'')+'TB':(Math.round(n*10)/10)+'GB';}
+function daysTo(s){const d=parse(s);return d?Math.round((d-today())/DAY):null;}
+function uid(){return Math.random().toString(36).slice(2,9);}
+
+function sample(){
+  const t=today();
+  return {speed:10, plan:null, svcs:[
+    {id:uid(),name:'Dropbox',cap:2,used:2.6,due:iso(addD(t,5)),note:'容量オーバー。期限までに減らさないと削除'},
+    {id:uid(),name:'iCloud',cap:50,used:46.5,due:iso(addD(t,18)),note:'月額の更新日'},
+    {id:uid(),name:'Googleドライブ',cap:100,used:38,due:iso(addD(t,160)),note:'年額の更新日'},
+    {id:uid(),name:'OneDrive',cap:1000,used:310,due:iso(addD(t,300)),note:'年額の更新日'},
+    {id:uid(),name:'Box',cap:10,used:3.2,due:'',note:''},
+  ]};
+}
+let S; try{S=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+if(!S||!Array.isArray(S.svcs)) S=sample();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._);t._=setTimeout(()=>t.classList.remove('show'),1600);}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function pct(s){return s.cap>0?s.used/s.cap:0;}
+function lv(s){const p=pct(s);return p>=RED?'r':p>=YEL?'y':'g';}
+function needGb(s){return Math.max(0,s.used-s.cap*SAFE);}
+function freeGb(s){return Math.max(0,s.cap*SAFE-s.used);}
+function byId(id){return S.svcs.find(s=>s.id===id);}
+
+/* ---------- お引っ越しの段取り ---------- */
+function makePlan(fromId,mode,amount){
+  const from=byId(fromId); if(!from) return null;
+  const want=amount ?? Math.ceil(needGb(from)*10)/10;
+  const moves=[]; let rest=want;
+  if(mode==='move'){
+    const dests=S.svcs.filter(s=>s.id!==fromId&&freeGb(s)>0).sort((a,b)=>freeGb(b)-freeGb(a));
+    for(const d of dests){ if(rest<=0)break; const g=Math.min(rest,Math.floor(freeGb(d)*10)/10); if(g<=0)continue; moves.push({to:d.id,gb:Math.round(g*10)/10}); rest-=g; }
+  }
+  return {from:fromId,mode,want,moves,short:mode==='move'?Math.max(0,Math.round(rest*10)/10):0,done:[]};
+}
+function steps(p){
+  const from=byId(p.from); const sp=Math.max(1,S.speed||10);
+  const st=[];
+  if(p.mode==='move'){
+    st.push({t:'移すものを選ぶ',d:`${from.name}から${gb(p.want)}ぶん、古い写真・動画など大きいものから`,days:1});
+    for(const m of p.moves){ const to=byId(m.to); st.push({t:`${to?to.name:'?'}へコピー`,d:`${gb(m.gb)}（1日${sp}GBで${Math.ceil(m.gb/sp)}日）`,days:Math.max(1,Math.ceil(m.gb/sp))}); }
+    st.push({t:'移した先で開けるか確かめる',d:'数ファイル開いてみる。消すのはそのあと',days:1});
+    st.push({t:`${from.name}から消す`,d:'消したら「ゴミ箱」も空にする（空にしないと容量がもどらない）',days:1});
+  }else{
+    st.push({t:'消してよいものを選ぶ',d:`${from.name}で${gb(p.want)}ぶん。重複・ダウンロード済み・古い動画から`,days:1});
+    st.push({t:`${from.name}から消す`,d:'消したら「ゴミ箱」も空にする',days:1});
+  }
+  st.push({t:'メーターを確かめる',d:'使用量を入れ直して、80%の線より下か見る',days:1});
+  // 期限から逆算（期限の前日にゴール）
+  const goal=parse(from.due)||addD(today(),14);
+  let end=addD(goal,-1);
+  for(let i=st.length-1;i>=0;i--){ const s=st[i]; s.start=addD(end,-(s.days-1)); s.end=end; end=addD(s.start,-1); }
+  return {st,goal,hasDue:!!parse(from.due)};
+}
+
+/* ---------- 画面 ---------- */
+function say(){
+  const reds=S.svcs.filter(s=>lv(s)==='r').sort((a,b)=>(daysTo(a.due)??999)-(daysTo(b.due)??999));
+  const t=$('#say');
+  if(!S.svcs.length){t.textContent='「容量を入れる」から、使っているクラウドを足してね！';return;}
+  if(!reds.length){t.textContent='ぜんぶ80〜90%より下。いまは安心だよ👀';return;}
+  const r=reds[0]; const dd=daysTo(r.due);
+  t.textContent=`${r.name}が${Math.round(pct(r)*100)}%！${dd!=null?`期限まであと${dd}日。`:''}「移す・消す・買う」から選んでね`;
+}
+function renderWatch(){
+  const tot=S.svcs.reduce((a,s)=>a+s.cap,0), use=S.svcs.reduce((a,s)=>a+s.used,0);
+  const reds=S.svcs.filter(s=>lv(s)==='r').length;
+  const p=tot?use/tot:0;
+  $('#kunBar').setAttribute('width',Math.min(56,Math.max(4,56*p)));
+  $('#kunBar').setAttribute('fill',reds?'#e5484d':p>=YEL?'#f0a92b':'#2fae74');
+  $('#sum').innerHTML=`<div><b>${gb(tot-use)}</b><span>ぜんぶの空き</span></div><div><b style="color:${reds?'var(--r)':'var(--g)'}">${reds}</b><span>赤いサービス</span></div><div><b>${gb(S.svcs.reduce((a,s)=>a+freeGb(s),0))}</b><span>移せる空き（80%まで）</span></div>`;
+  const list=[...S.svcs].sort((a,b)=>pct(b)-pct(a));
+  $('#list').innerHTML=list.map(s=>{
+    const l=lv(s), p=pct(s), dd=daysTo(s.due);
+    const due=s.due?`<span class="badge ${dd<0?'r':dd<=7?'r':dd<=30?'y':'g'}">${dd<0?`期限を${-dd}日すぎた`:dd===0?'きょうが期限':`期限まで${dd}日`}</span> ${md(parse(s.due))} ${esc(s.note)}`:'<span class="muted">期限なし</span>';
+    const inPlan=S.plan&&S.plan.from===s.id?'<span class="badge mv">段取り中</span>':'';
+    return `<div class="svc lv-${l}">
+      <div class="nm">${esc(s.name)} ${inPlan}</div>
+      <div class="nums"><b>${Math.round(p*100)}%</b>　${gb(s.used)} / ${gb(s.cap)}</div>
+      <div class="bar"><i style="width:${Math.min(100,p*100)}%"></i><span class="line80" style="left:80%"></span></div>
+      <div class="info">${due}</div>
+      ${l==='r'?`<div class="choose">
+        <button class="b-mv" data-mv="${s.id}">🚚 移す</button>
+        <button class="b-del" data-del="${s.id}">🗑 消す</button>
+        <button class="b-buy" data-buy="${s.id}">🛒 買う</button>
+        <span class="muted">あと${gb(needGb(s))}減らせば80%</span></div>`:''}
+    </div>`;
+  }).join('')||'<p class="muted">まだサービスがありません。</p>';
+}
+function renderPlan(){
+  const box=$('#planBox'); const p=S.plan; const from=p&&byId(p.from);
+  if(!p||!from){ box.innerHTML='<h2>お引っ越しの段取り</h2><p class="muted">「みはり」で赤くなったサービスの「🚚 移す」か「🗑 消す」を押すと、期限から逆算した段取りがここに出ます。</p>'; return; }
+  const {st,goal,hasDue}=steps(p);
+  const t=today(); const pos=st.findIndex((_,i)=>!p.done.includes(i)); const late=st[0].start<t;
+  const moves=p.mode==='move'?`<ol class="moves">${p.moves.map(m=>`<li>${esc(from.name)} → <b>${esc(byId(m.to)?.name||'?')}</b>　${gb(m.gb)}</li>`).join('')}</ol>`:'';
+  box.innerHTML=`<h2>${p.mode==='move'?'🚚 お引っ越し':'🗑 おそうじ'}：${esc(from.name)}<span class="badge ${late?'r':'g'}">${late?'おくれ気味':'まにあう'}</span></h2>
+    <div class="row muted">減らす量 <input type="number" id="wantIn" value="${p.want}" min="0" step="0.1" style="width:5.5em"> GB <button class="small" id="recalc">計算し直す</button></div>
+    ${moves}
+    ${p.short>0?`<div class="warn">移す先の空きが${gb(p.short)}足りません。残りは「消す」か「買う」で。</div>`:''}
+    ${late?`<div class="warn">最初のマスの開始日（${md(st[0].start)}）がもう過ぎています。1日に移せる量を増やすか、消す量を増やしましょう。</div>`:''}
+    ${hasDue?'':'<p class="muted">期限が入っていないので、きょうから14日後をゴールにしています。</p>'}
+    <div class="board">${st.map((s,i)=>{const done=p.done.includes(i);return `<div class="sq ${done?'done':''} ${i===pos?'now':''} ${!done&&s.end<t?'late':''}">
+      <span class="no">${i+1}マス目${s.days>1?`（${s.days}日）`:''}</span><span class="ttl">${esc(s.t)}</span><span class="muted" style="font-size:.75rem">${esc(s.d)}</span>
+      <span class="dt">${md(s.start)}${s.days>1?'〜'+md(s.end):''}</span>
+      <label><input type="checkbox" data-st="${i}" ${done?'checked':''}> できた</label></div>`;}).join('')}
+      <div class="sq goal">🏁 ゴール<br>${md(goal)}<br><span style="font-size:.75rem">${esc(from.note||'期限')}</span></div></div>
+    <div class="row" style="margin-top:12px">
+      <button class="main" id="apply" ${pos===-1?'':'disabled style="opacity:.5"'}>ゴール！容量に反映する</button>
+      <button class="small" id="copy">段取りをコピー</button>
+      <button class="small" id="stop">この段取りをやめる</button>
+    </div>
+    <p class="muted">「ゴール！」を押すと、移した量・消した量をメーターに反映します。</p>`;
+}
+function renderEdit(){
+  $('#speed').value=S.speed||10;
+  $('#rows').innerHTML=S.svcs.map(s=>`<tr data-id="${s.id}">
+    <td class="wide" data-l="名前"><input type="text" data-k="name" value="${esc(s.name)}"></td>
+    <td data-l="容量(GB)"><input type="number" data-k="cap" value="${s.cap}" min="0" step="0.1"></td>
+    <td data-l="使用(GB)"><input type="number" data-k="used" value="${s.used}" min="0" step="0.1"></td>
+    <td data-l="期限"><input type="date" data-k="due" value="${s.due||''}"></td>
+    <td data-l="期限のわけ"><input type="text" data-k="note" value="${esc(s.note)}" placeholder="更新日など"></td>
+    <td><button class="small" data-rm="${s.id}" aria-label="消す">✕</button></td></tr>`).join('');
+}
+function render(){say();renderWatch();renderPlan();renderEdit();}
+
+/* ---------- 操作 ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.mv||b.dataset.del){
+    const id=b.dataset.mv||b.dataset.del;
+    if(S.plan&&S.plan.from!==id&&!confirm('いまの段取りをやめて、新しく作りますか？')) return;
+    S.plan=makePlan(id,b.dataset.mv?'move':'del'); save(); render(); showTab('plan'); return;
+  }
+  if(b.dataset.buy){
+    const s=byId(b.dataset.buy);
+    const v=prompt(`${s.name}の新しい容量（GB）は？\n（例：2TB→2000）`,String(Math.max(s.cap*2,Math.ceil(s.used/SAFE))));
+    if(v===null) return; const n=parseFloat(v); if(!(n>0)) return;
+    const note=prompt('新しい更新日（例 2027-12-14）。わからなければ空のまま',s.due||'');
+    s.cap=n; if(note!==null){s.due=note.trim(); s.note=note.trim()?'更新日':'';} save(); render(); toast('容量を増やしました'); return;
+  }
+  if(b.dataset.rm){ if(!confirm('このサービスを消しますか？'))return; S.svcs=S.svcs.filter(s=>s.id!==b.dataset.rm); if(S.plan&&!byId(S.plan.from))S.plan=null; save(); render(); return; }
+  switch(b.id){
+    case 'recalc':{ const v=parseFloat($('#wantIn').value); S.plan=makePlan(S.plan.from,S.plan.mode,v>=0?v:undefined); save(); render(); toast('計算し直しました'); break; }
+    case 'stop': if(confirm('段取りをやめますか？')){S.plan=null; save(); render();} break;
+    case 'apply':{
+      const p=S.plan, from=byId(p.from); let out=0;
+      if(p.mode==='move'){ for(const m of p.moves){ const to=byId(m.to); if(to){to.used=Math.round((to.used+m.gb)*10)/10; out+=m.gb;} } }
+      else out=p.want;
+      from.used=Math.max(0,Math.round((from.used-out)*10)/10);
+      S.plan=null; save(); render(); showTab('watch'); toast('おつかれさま！メーターに反映しました'); break;
+    }
+    case 'copy':{
+      const p=S.plan, from=byId(p.from), {st,goal}=steps(p);
+      const txt=[`【${from.name}の${p.mode==='move'?'お引っ越し':'おそうじ'}】ゴール ${md(goal)}　減らす量 ${gb(p.want)}`,
+        ...p.moves.map(m=>`・${from.name}→${byId(m.to)?.name} ${gb(m.gb)}`),
+        ...st.map((s,i)=>`${p.done.includes(i)?'✓':'□'} ${md(s.start)}${s.days>1?'〜'+md(s.end):''} ${s.t}`)].join('\n');
+      navigator.clipboard.writeText(txt).then(()=>toast('コピーしました'),()=>prompt('コピーしてください',txt)); break;
+    }
+    case 'add': S.svcs.push({id:uid(),name:'新しいクラウド',cap:5,used:0,due:'',note:''}); save(); render(); break;
+    case 'sample': if(confirm('見本（架空の数字）にもどしますか？いまの数字は消えます')){S=sample(); save(); render();} break;
+    case 'clearAll': if(confirm('ぜんぶ消しますか？')){S={speed:S.speed||10,plan:null,svcs:[]}; save(); render();} break;
+  }
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.dataset.st!=null){ const i=+el.dataset.st; const d=new Set(S.plan.done); el.checked?d.add(i):d.delete(i); S.plan.done=[...d]; save(); renderPlan(); return; }
+  if(el.id==='speed'){ S.speed=Math.max(1,parseFloat(el.value)||10); save(); renderPlan(); return; }
+  const tr=el.closest('tr[data-id]'); if(tr&&el.dataset.k){
+    const s=byId(tr.dataset.id); const k=el.dataset.k;
+    s[k]=(k==='cap'||k==='used')?Math.max(0,parseFloat(el.value)||0):el.value;
+    save(); say(); renderWatch(); renderPlan();
+  }
+});
+function showTab(n){
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('sel',x.dataset.tab===n));
+  for(const k of ['watch','plan','edit']) $('#pane-'+k).style.display=k===n?'':'none';
+  scrollTo({top:0});
+}
+document.querySelectorAll('.tabs button').forEach(x=>x.onclick=()=>showTab(x.dataset.tab));
+render();
+</script>
+</body>
+</html>
